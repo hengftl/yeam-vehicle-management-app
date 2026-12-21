@@ -14,6 +14,8 @@
 ## Visual design & UX direction
 
 - Dashboard and records-history views exist; confidence indicators and paired entry/exit records are displayed as connected trips.
+- Records history screen includes: free-text search (plate, make, model, color, vehicle type) with in-box clear button; a make dropdown auto-built from actual records; date shortcuts ("Today", "7 days") plus a calendar date picker; a single clear-filters link showing matched-vs-total counts when filters are active. Excel export respects active filters.
+- Empty-state rule: show only one empty-state box when filters match nothing, not one per data source.
 - No confirmed component library, colors, or typography yet.
 
 ## Decisions, constraints & rationale
@@ -26,9 +28,11 @@
 - Build-time "could not validate database schema" warnings are expected in sandbox: the database password is injected at runtime. Tables are confirmed created and reachable.
 - Sample data was seeded directly into the live database (one demo sign-in account plus 13 vehicle records spanning the last three days), not via a repeatable seed script. Deliberately included edge cases: unrecorded exits from day three closed out on day two, and a low-confidence plate read.
 - If the database is rebuilt from scratch, the seed must be re-run or converted into a repeatable script on request.
+- Filtering/search is applied client-side on the records list; the same filter state drives the Excel export so exports match what's on screen.
 
 ## Open questions & assumptions
 
 - Does sign-in work correctly in the live preview? If not, first check the runtime database connection credential.
+- New filter controls not yet verified in a live browser; date-picker usability on phone-sized screens should be checked.
 - No user guidance yet on desired branding, visual style, or feature roadmap for vehicle records.
 - Seeded data is demo-only; assume it may be replaced or wiped when real usage begins.
