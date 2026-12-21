@@ -7,7 +7,7 @@ import { RecordList, formatTime } from "@/components/record-list"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { FileSpreadsheet, Search, LogIn, LogOut, X } from "lucide-react"
+import { FileSpreadsheet, Search, LogIn, LogOut, X, ArrowDownToLine, CarFront, Clock } from "lucide-react"
 
 type Filter = "all" | "in" | "out"
 
@@ -33,6 +33,50 @@ export function RecordsView({ records }: { records: VehicleRecord[] }) {
     }
     return [...unique].sort((a, b) => a.localeCompare(b))
   }, [records])
+
+  const inDateRange = (r: VehicleRecord) => {
+    if (dateFilter === "all") return true
+    const created = new Date(r.createdAt)
+    const now = new Date()
+    if (dateFilter === "today") return isSameDay(created, now)
+    if (dateFilter === "7days") return created >= new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+    if (dateFilter === "custom") {
+      if (!customDate) return false
+      const [y, m, d] = customDate.split("-").map(Number)
+      const picked = new Date(y, (m ?? 1) - 1, d ?? 1)
+      return isSameDay(created, picked)
+    }
+    return true
+  }
+
+  const summary = useMemo(() => {
+    const ranged = records.filter(inDateRange)
+    const entries = ranged.filter((r) => r.direction === "in")
+    const outs = ranged.filter((r) => r.direction === "out")
+
+    const onSite = entries.filter((r) => {
+      const plate = (r.plateNumber ?? "").replace(/\s+/g, "").toUpperCase()
+      if (!plate) return false
+      return !outs.some(
+        (o) =>
+          (o.plateNumber ?? "").replace(/\s+/g, "").toUpperCase() === plate &&
+          new Date(o.createdAt) > new Date(r.createdAt),
+      )
+    })
+
+    const hourCounts = new Map<number, number>()
+    for (const r of ranged) {
+      const hour = new Date(r.createdAt).getHours()
+      hourCounts.set(hour, (hourCounts.get(hour) ?? 0) + 1)
+    }
+    let busiest: { hour: number; count: number } | null = null
+    for (const [hour, count] of hourCounts) {
+      if (!busiest || count > busiest.count) busiest = { hour, count }
+    }
+
+    return { entries: entries.length, onSite: onSite.length, busiest }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [records, dateFilter, customDate])
 
   const filtered = records.filter((r) => {
     if (filter !== "all" && r.direction !== filter) return false
@@ -108,6 +152,11 @@ export function RecordsView({ records }: { records: VehicleRecord[] }) {
     XLSX.writeFile(workbook, `vehicle-log-${stamp}.xlsx`)
   }
 
+  const formatHour = (hour: number) => {
+    const h = hour % 12 === 0 ? 12 : hour % 12
+    return `${h} ${hour < 12 ? "AM" : "PM"}`
+  }
+
   const filters: { key: Filter; label: string; icon?: typeof LogIn }[] = [
     { key: "all", label: "All" },
     { key: "in", label: "IN", icon: LogIn },
@@ -116,6 +165,39 @@ export function RecordsView({ records }: { records: VehicleRecord[] }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <Card className="flex flex-col gap-1 p-3 sm:p-4">
+          <div className="flex items-center gap-1.5 text-muted-foreground">
+            <ArrowDownToLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <p className="truncate text-xs font-medium sm:text-sm">Entries</p>
+          </div>
+          <p className="text-2xl font-bold text-foreground sm:text-3xl">{summary.entries}</p>
+        </Card>
+
+        <Card className="flex flex-col gap-1 p-3 sm:p-4">
+          <div className="flex items-center gap-1.5 text-muted-foreground">
+            <CarFront className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <p className="truncate text-xs font-medium sm:text-sm">On site</p>
+          </div>
+          <p className="text-2xl font-bold text-foreground sm:text-3xl">{summary.onSite}</p>
+        </Card>
+
+        <Card className="flex flex-col gap-1 p-3 sm:p-4">
+          <div className="flex items-center gap-1.5 text-muted-foreground">
+            <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <p className="truncate text-xs font-medium sm:text-sm">Busiest</p>
+          </div>
+          <p className="text-2xl font-bold text-foreground sm:text-3xl">
+            {summary.busiest ? formatHour(summary.busiest.hour) : "—"}
+          </p>
+          {summary.busiest && (
+            <p className="text-xs text-muted-foreground">
+              {summary.busiest.count} {summary.busiest.count === 1 ? "record" : "records"}
+            </p>
+          )}
+        </Card>
+      </div>
+
       <Card className="flex flex-col gap-4 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
